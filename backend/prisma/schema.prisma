@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                Int                @id @default(autoincrement())
+  email             String             @unique
+  password          String
+  name              String
+  username          String             @unique
+  age               Int?
+  gender            String?
+  bio               String?
+  interests         Json?              // Requirement: 5+ data points (Interests, Music, Food, etc.)
+  musicGenre        String?
+  favoriteFood      String?
+  lookingFor        String?
+  lat               Float?             // Extra Requirement: Proximity
+  lng               Float?
+  maxRadius         Int?               @default(100)
+  profilePicture    String?
+  isProfileComplete Boolean            @default(false)
+  createdAt         DateTime           @default(now())
+  
+  sentRequests      ConnectionRequest[] @relation("SentRequests")
+  receivedRequests  ConnectionRequest[] @relation("ReceivedRequests")
+  connectionsAs1    Connection[]        @relation("User1Connections")
+  connectionsAs2    Connection[]        @relation("User2Connections")
+  chatsAs1          Chat[]              @relation("ChatUser1")
+  chatsAs2          Chat[]              @relation("ChatUser2")
+  messages          Message[]
+  dismissed         DismissedMatch[]    @relation("DismissedBy")
+}
+
+model ConnectionRequest {
+  id         Int      @id @default(autoincrement())
+  senderId   Int
+  receiverId Int
+  status     String   @default("PENDING") // PENDING, ACCEPTED, DISMISSED
+  createdAt  DateTime @default(now())
+  sender     User     @relation("SentRequests", fields: [senderId], references: [id])
+  receiver   User     @relation("ReceivedRequests", fields: [receiverId], references: [id])
+
+  @@unique([senderId, receiverId]) // Prevents duplicate requests
+}
+
+model Connection {
+  id        Int      @id @default(autoincrement())
+  user1Id   Int
+  user2Id   Int
+  createdAt DateTime @default(now())
+  user1     User     @relation("User1Connections", fields: [user1Id], references: [id])
+  user2     User     @relation("User2Connections", fields: [user2Id], references: [id])
+
+  @@unique([user1Id, user2Id]) // Requirement: Only one connection status between two users
+}
+
+model Chat {
+  id        Int       @id @default(autoincrement())
+  user1Id   Int
+  user2Id   Int
+  updatedAt DateTime  @updatedAt // Requirement: Most recent chats appear first
+  user1     User      @relation("ChatUser1", fields: [user1Id], references: [id])
+  user2     User      @relation("ChatUser2", fields: [user2Id], references: [id])
+  messages  Message[]
+
+  @@unique([user1Id, user2Id]) // Requirement: Only one chat history can exist
+}
+
+model Message {
+  id        Int      @id @default(autoincrement())
+  content   String
+  chatId    Int
+  senderId  Int
+  isRead    Boolean  @default(false) // Requirement: Unread message notifications
+  createdAt DateTime @default(now())   // Requirement: Date/time displayed for each message
+  chat      Chat     @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  sender    User     @relation(fields: [senderId], references: [id])
+}
+
+model DismissedMatch {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  dismissedId Int
+  createdAt   DateTime @default(now())
+  user        User     @relation("DismissedBy", fields: [userId], references: [id])
+
+  @@unique([userId, dismissedId]) // Requirement: Once dismissed, not recommended again
+}
